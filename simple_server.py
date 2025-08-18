@@ -13,6 +13,7 @@ from datetime import datetime
 from backend.trajectory_smoother import TrajectorySmoother
 from backend.trajectory_evaluator import TrajectoryEvaluator
 from backend.gif_generator import TrajectoryGifGenerator
+from backend.progress_tracker import progress_tracker
 
 # Создаем экземпляр FastAPI
 app = FastAPI(title="Aura - AI Analytics", version="1.0.0")
@@ -39,6 +40,10 @@ if os.path.exists("static"):
 else:
     print("❌ Папка static не найдена")
 
+# Сервируем папку с исходными видео для предпросмотра/проигрывания
+if os.path.exists("videos"):
+    app.mount("/videos", StaticFiles(directory="videos"), name="videos")
+
 # Добавляем отладочный middleware для проверки запросов
 @app.middleware("http")
 async def debug_requests(request: Request, call_next):
@@ -63,6 +68,12 @@ if os.path.exists("templates"):
 async def read_root(request: Request):
     """Главная страница"""
     return templates.TemplateResponse("index.html", {"request": request})
+
+@app.get("/get-progress")
+async def get_progress():
+    """Получить текущий прогресс обработки"""
+    progress_data = progress_tracker.get_progress()
+    return progress_data
 
 @app.post("/upload-video/")
 async def upload_video(file: UploadFile = File(...)):
@@ -175,6 +186,82 @@ async def debug_static():
         "static_dir_exists": os.path.exists("static"),
         "current_working_dir": os.getcwd()
     })
+
+@app.post("/analyze-demo-video")
+async def analyze_demo_video(request: Request):
+    """API для анализа демо-видео - использует тот же код, что и загруженные видео"""
+    try:
+        # Получаем данные из запроса
+        data = await request.json()
+        video_path = data.get('video_path')
+        video_name = data.get('video_name', 'demo_video')
+
+        if not video_path:
+            print(f"❌ Путь к демо-видео не указан")
+            return JSONResponse({
+                "status": "error",
+                "message": "Путь к демо-видео не указан"
+            }, status_code=400)
+
+        # Нормализуем путь для текущей ОС
+        video_path = os.path.normpath(video_path)
+        print(f"📂 Проверяем путь: {video_path}")
+
+        # Проверяем существование файла
+        if not os.path.exists(video_path):
+            print(f"❌ Файл не найден: {video_path}")
+            # Пытаемся найти файл в папке uploads/
+            alt_path = os.path.normpath(os.path.join("uploads", os.path.basename(video_path)))
+            print(f"📂 Проверяем альтернативный путь: {alt_path}")
+            if not os.path.exists(alt_path):
+                return JSONResponse({
+                    "status": "error",
+                    "message": f"Демо-видео не найдено: {video_path}"
+                }, status_code=404)
+            video_path = alt_path
+
+        print(f"📁 Демо-видео найдено: {video_path}")
+
+        # Импортируем модули для обработки (точно как в upload-video)
+        from backend.video_processor import VideoProcessor
+        from backend.analytics_generator import AnalyticsGenerator
+        from backend.real_video_analyzer import RealVideoAnalyzer
+
+        # Создаем анализатор реального видео
+        analyzer = RealVideoAnalyzer()
+
+        # Обрабатываем демо-видео
+        print("🎬 Начинаем анализ видео...")
+        analysis_result = analyzer.analyze_video(video_path)
+
+        # Сохраняем результаты анализа
+        analysis_data = {
+            'video_filename': os.path.basename(video_path),
+            'analysis_result': analysis_result,
+            'timestamp': datetime.now().isoformat()
+        }
+
+        # Сохраняем в JSON файл
+        analysis_file = os.path.normpath(os.path.join("uploads", f"analysis_{os.path.basename(video_path)}.json"))
+        os.makedirs("uploads", exist_ok=True)  # Создаем папку uploads, если не существует
+        with open(analysis_file, 'w', encoding='utf-8') as f:
+            json.dump(analysis_data, f, ensure_ascii=False, indent=2)
+
+        print(f"💾 Результаты анализа сохранены: {analysis_file}")
+
+        return JSONResponse({
+            "status": "success",
+            "message": f"Видео {os.path.basename(video_path)} успешно проанализировано",
+            "analytics": analysis_result,
+            "analysis_file": analysis_file
+        })
+
+    except Exception as e:
+        print(f"❌ Ошибка обработки видео: {str(e)}")
+        return JSONResponse({
+            "status": "error",
+            "message": f"Ошибка обработки: {str(e)}"
+        }, status_code=500)
 
 # ===== API для системы оценки траекторий =====
 
@@ -412,6 +499,7 @@ if __name__ == "__main__":
     
     # Создаем необходимые папки
     os.makedirs("uploads", exist_ok=True)
+    os.makedirs("videos", exist_ok=True)
     os.makedirs("static/heatmaps", exist_ok=True)
     os.makedirs("static/images", exist_ok=True)
     os.makedirs("static/trajectory_gifs", exist_ok=True)

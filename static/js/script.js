@@ -11,7 +11,7 @@
         });
     }
     
-    // Функции для модального окна
+    // Функции для модального окна изображений
     function openImageModal(imageSrc, imageAlt) {
         modalImage.src = imageSrc;
         modalImage.alt = imageAlt;
@@ -22,6 +22,91 @@
     function closeImageModal() {
         imageModal.style.display = 'none';
         document.body.style.overflow = 'auto'; // Возвращаем прокрутку
+    }
+
+    // ====== ДЕМО ВИДЕО ======
+    function selectDemoVideo(videoPath, videoName) {
+        const uploadProgress = document.getElementById('uploadProgress');
+        const progressText = document.getElementById('progressText');
+        const uploadBtn = document.getElementById('uploadBtn');
+        if (!uploadProgress || !progressText || !uploadBtn) return;
+        uploadBtn.style.display = 'none';
+        uploadProgress.style.display = 'block';
+        progressText.textContent = `Анализируем демо-видео: ${videoName}`;
+        // Преобразуем URL вида "/videos/.." в путь на диске "videos/..."
+        const serverPath = videoPath.startsWith('/') ? videoPath.slice(1) : videoPath;
+        analyzeDemoVideo(serverPath, videoName);
+    }
+
+    async function analyzeDemoVideo(videoPath, videoName) {
+        try {
+            await simulateProgress();
+            // Убираем начальный слеш из пути, если он есть
+            const cleanPath = videoPath.startsWith('/') ? videoPath.substring(1) : videoPath;
+            const response = await fetch('/analyze-demo-video', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ video_path: cleanPath, video_name: videoName })
+            });
+            
+            const result = await response.json();
+            
+            if (!response.ok || result.status === 'error') {
+                throw new Error(result.message || 'Ошибка анализа демо-видео');
+            }
+            
+            displayResults(result.analysis_result);
+        } catch (e) {
+            console.error('❌ Ошибка анализа демо-видео:', e);
+            const progressText = document.getElementById('progressText');
+            const uploadProgress = document.getElementById('uploadProgress');
+            const uploadBtn = document.getElementById('uploadBtn');
+            
+            if (progressText) progressText.textContent = `❌ ${e.message}`;
+            if (uploadProgress) uploadProgress.style.display = 'block';
+            if (uploadBtn) {
+                uploadBtn.style.display = 'inline-flex';
+                uploadBtn.disabled = false;
+                uploadBtn.innerHTML = '<i class="fas fa-plus"></i> Анализировать другое видео';
+            }
+        }
+    }
+
+    async function simulateProgress() {
+        const progressFill = document.getElementById('progressFill');
+        const progressText = document.getElementById('progressText');
+        if (!progressFill || !progressText) return;
+        const messages = [
+            'Загружаем демо-видео...',
+            'Обрабатываем кадры...',
+            'Детектируем людей...',
+            'Строим траектории...',
+            'Генерируем аналитику...',
+            'Формируем отчёт...'
+        ];
+        let currentStep = 0;
+        return new Promise((resolve) => {
+            const interval = setInterval(() => {
+                if (currentStep < messages.length) {
+                    const progress = ((currentStep + 1) / messages.length) * 100;
+                    progressText.textContent = messages[currentStep];
+                    progressFill.style.width = progress + '%';
+                    currentStep++;
+                } else {
+                    clearInterval(interval);
+                    resolve();
+                }
+            }, 800);
+        });
+    }
+
+    function openDemoVideoPlayer(src) {
+        const videoModal = document.getElementById('videoModal');
+        const demoPlayer = document.getElementById('demoPlayer');
+        if (!videoModal || !demoPlayer) return;
+        demoPlayer.src = src;
+        videoModal.style.display = 'flex';
+        demoPlayer.play();
     }
 
 document.addEventListener('DOMContentLoaded', function() {
@@ -45,6 +130,8 @@ document.addEventListener('DOMContentLoaded', function() {
     const imageModal = document.getElementById('imageModal');
     const modalImage = document.getElementById('modalImage');
     const modalClose = document.getElementById('modalClose');
+    const videoModal = document.getElementById('videoModal');
+    const videoModalClose = document.getElementById('videoModalClose');
 
     // Обработка drag & drop
     fileUploadArea.addEventListener('click', () => {
@@ -62,17 +149,53 @@ document.addEventListener('DOMContentLoaded', function() {
             closeImageModal();
         }
     });
+
+    if (videoModalClose) {
+        videoModalClose.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (videoModal) videoModal.style.display = 'none';
+        });
+    }
+
+    if (videoModal) {
+        videoModal.addEventListener('click', (e) => {
+            if (e.target === videoModal) {
+                videoModal.style.display = 'none';
+            }
+        });
+    }
     
     // Закрытие по Escape
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape' && imageModal.style.display === 'flex') {
             closeImageModal();
         }
+        if (e.key === 'Escape' && videoModal && videoModal.style.display === 'flex') {
+            videoModal.style.display = 'none';
+        }
     });
     
     // Инициализация прогресса
     progressFill.style.width = '0%';
     progressText.textContent = 'Готов к анализу';
+
+    // Отрисуем первый кадр для preview-видео
+    const previewVideos = document.querySelectorAll('.preview-video');
+    previewVideos.forEach((vid) => {
+        vid.addEventListener('loadedmetadata', function() {
+            try {
+                this.currentTime = 0.1;
+            } catch (e) {}
+        });
+        const freezeFirstFrame = function() {
+            try { this.pause(); } catch (e) {}
+            this.removeEventListener('timeupdate', freezeFirstFrame);
+        };
+        vid.addEventListener('timeupdate', freezeFirstFrame);
+        vid.muted = true;
+        vid.playsInline = true;
+        try { vid.load(); } catch (e) {}
+    });
 
     fileUploadArea.addEventListener('dragover', (e) => {
         e.preventDefault();
@@ -139,6 +262,15 @@ document.addEventListener('DOMContentLoaded', function() {
         await uploadAndAnalyze(videoFileInput.files[0]);
     });
 
+    // Поведение кнопки "Анализировать другое видео" и перезагрузка способа выбора
+    uploadBtn.addEventListener('click', (e) => {
+        if (uploadBtn.innerText.includes('Анализировать другое видео')) {
+            // Открываем проводник, если ранее видео выбирали из проводника
+            e.preventDefault();
+            videoFileInput.click();
+        }
+    });
+
     async function uploadAndAnalyze(file) {
         // Показываем прогресс
         uploadProgress.style.display = 'block';
@@ -201,28 +333,28 @@ document.addEventListener('DOMContentLoaded', function() {
             }
 
             // Показываем прогресс анализа с задержками
-            await sleep(400);
+            await sleep(600);
             updateProgress(25, loadingMessages[2]);
             
-            await sleep(400);
+            await sleep(600);
             updateProgress(35, loadingMessages[3]);
             
-            await sleep(400);
+            await sleep(600);
             updateProgress(45, loadingMessages[4]);
             
-            await sleep(400);
+            await sleep(600);
             updateProgress(55, loadingMessages[5]);
             
-            await sleep(400);
+            await sleep(600);
             updateProgress(65, loadingMessages[6]);
             
             const result = await response.json();
             
             if (result.status === 'success') {
-                await sleep(400);
+                await sleep(600);
                 updateProgress(75, loadingMessages[7]);
                 
-                await sleep(400);
+                await sleep(600);
                 updateProgress(85, loadingMessages[8]);
                 
                 // Небольшая задержка для симуляции обработки
@@ -250,7 +382,12 @@ document.addEventListener('DOMContentLoaded', function() {
         } catch (error) {
             console.error('Ошибка:', error);
             showError(`Ошибка обработки видео: ${error.message}`);
-            resetUploadForm();
+            
+            // Показываем кнопку "Анализировать другое видео" при ошибке
+            uploadBtn.style.display = 'inline-flex';
+            uploadBtn.disabled = false;
+            uploadBtn.innerHTML = '<i class="fas fa-plus"></i> Анализировать другое видео';
+            
             // Скрываем прогресс при ошибке
             uploadProgress.style.display = 'none';
         }
@@ -300,6 +437,7 @@ document.addEventListener('DOMContentLoaded', function() {
         resultsSection.scrollIntoView({ behavior: 'smooth' });
         
         // Обновляем кнопку
+        uploadBtn.style.display = 'inline-flex';
         uploadBtn.innerHTML = '<i class="fas fa-plus"></i> Анализировать другое видео';
         uploadBtn.disabled = false;
     }
@@ -392,35 +530,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
 
 
-                <!-- Рекомендации -->
-                <div class="result-card full-width">
-                    <h4><i class="fas fa-lightbulb"></i> Рекомендации</h4>
-                    <div class="recommendations">
-                        <div class="recommendation">
-                            <i class="fas fa-store"></i>
-                            <div>
-                                <strong>Оптимизация планировки</strong>
-                                <p>Переместите популярные товары в зоны с высокой активностью согласно тепловой карте</p>
-                            </div>
-                        </div>
-                        <div class="recommendation">
-                            <i class="fas fa-route"></i>
-                            <div>
-                                <strong>Улучшение flow</strong>
-                                <p>Оптимизируйте расположение элементов согласно популярным маршрутам движения</p>
-                            </div>
-                        </div>
-                        ${summary.max_concurrent_visitors > summary.avg_concurrent_visitors * 1.5 ?
-                            `<div class="recommendation">
-                                <i class="fas fa-user-plus"></i>
-                                <div>
-                                    <strong>Управление персоналом</strong>
-                                    <p>Рассмотрите увеличение персонала в пиковые часы (${summary.peak_time})</p>
-                                </div>
-                            </div>` : ''
-                        }
-                    </div>
-                </div>
+
             </div>
         `;
     }

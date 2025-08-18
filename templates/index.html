@@ -16,7 +16,7 @@
                     <i class="fas fa-eye"></i>
                 </div>
                 <div class="logo-text">
-                    <h1>AuraAI</h1>
+                    <h1 class="gradient-title">AuraAI</h1>
                     <span class="tagline">AI-аналитик физических пространств</span>
                 </div>
             </div>
@@ -56,6 +56,68 @@
                     </div>
                 </div>
 
+                <!-- Предустановленные видео для тестирования -->
+                <div class="demo-videos-section">
+                    <h3>🎬 Попробуйте на тестовых видео</h3>
+                    <p>Выберите одно из предустановленных видео для быстрого тестирования или загрузите своё</p>
+                    
+                    <div class="demo-videos-grid">
+                        <div class="demo-video-card" data-video="videos/просто идущие.mp4">
+                            <div class="video-preview" onclick="openDemoVideoPlayer('/videos/просто идущие.mp4')">
+                                <video class="preview-video" src="/videos/просто идущие.mp4" preload="metadata" muted playsinline></video>
+                                <div class="play-overlay">
+                                    <i class="fas fa-play-circle"></i>
+                                </div>
+                                <span class="video-duration">17 сек</span>
+                            </div>
+                            <div class="video-info">
+                                <h4>Пешеходная улица Сочи</h4>
+                                <p>Люди спокойно идут пешком</p>
+                                <button class="select-video-btn" onclick="selectDemoVideo('videos/просто идущие.mp4', 'Пешеходная улица Сочи')">
+                                    <i class="fas fa-magic"></i>
+                                    Выбрать это видео
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <div class="demo-video-card" data-video="videos/1.mp4">
+                            <div class="video-preview" onclick="openDemoVideoPlayer('/videos/1.mp4')">
+                                <video class="preview-video" src="/videos/1.mp4" preload="metadata" muted playsinline></video>
+                                <div class="play-overlay">
+                                    <i class="fas fa-play-circle"></i>
+                                </div>
+                                <span class="video-duration">10 сек</span>
+                            </div>
+                            <div class="video-info">
+                                <h4>Подъём на гору</h4>
+                                <p>Люди поднимаются к вышке</p>
+                                <button class="select-video-btn" onclick="selectDemoVideo('videos/1.mp4', 'Подъём на гору')">
+                                    <i class="fas fa-magic"></i>
+                                    Выбрать это видео
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <div class="demo-video-card" data-video="videos/прошла остановилась.mp4">
+                            <div class="video-preview" onclick="openDemoVideoPlayer('/videos/прошла остановилась.mp4')">
+                                <video class="preview-video" src="/videos/прошла остановилась.mp4" preload="metadata" muted playsinline></video>
+                                <div class="play-overlay">
+                                    <i class="fas fa-play-circle"></i>
+                                </div>
+                                <span class="video-duration">8 сек</span>
+                            </div>
+                            <div class="video-info">
+                                <h4>Прилавки в горах Сочи</h4>
+                                <p>Люди проходят вдоль прилавков</p>
+                                <button class="select-video-btn" onclick="selectDemoVideo('videos/прошла остановилась.mp4', 'Прилавки в горах Сочи')">
+                                    <i class="fas fa-magic"></i>
+                                    Выбрать это видео
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- Форма загрузки -->
                 <div class="upload-section">
                     <div class="upload-container">
@@ -80,6 +142,10 @@
                                 <i class="fas fa-magic"></i>
                                 Анализировать видео
                             </button>
+                            
+                            <div class="upload-info">
+                                <p><i class="fas fa-clock"></i> Среднее время обработки видео: <strong>1 минута</strong></p>
+                            </div>
                         </form>
                     </div>
                 </div>
@@ -107,6 +173,14 @@
         <div class="modal-content">
             <div class="modal-close" id="modalClose">&times;</div>
             <img class="modal-image" id="modalImage" alt="Увеличенное изображение">
+        </div>
+    </div>
+
+    <!-- Модальное окно для предпросмотра видео -->
+    <div class="modal-overlay" id="videoModal" style="display:none;">
+        <div class="modal-content">
+            <div class="modal-close" id="videoModalClose">&times;</div>
+            <video id="demoPlayer" controls style="width:100%; height:auto; border-radius:12px"></video>
         </div>
     </div>
 

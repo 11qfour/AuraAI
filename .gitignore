@@ -138,8 +138,6 @@ ehthumbs.db
 Thumbs.db
 
 # Project specific
-uploads/
-*.mp4
 *.avi
 *.mov
 *.db
